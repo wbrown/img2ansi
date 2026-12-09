@@ -387,7 +387,17 @@ func (r *Renderer) renderAutoSized(
 	imagePath string,
 	render func([][]BlockRune) []byte,
 ) ([]byte, error) {
-	img, err := imageutil.LoadImage(imagePath)
+	var img *imageutil.RGBAImage
+	var err error
+	if r.Background != nil {
+		background, resolveErr := r.ResolveBackground(*r.Background)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+		img, err = imageutil.LoadImageWithBackground(imagePath, imageutil.RGB(background))
+	} else {
+		img, err = imageutil.LoadImage(imagePath)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("could not read image from %s: %v", imagePath, err)
 	}
