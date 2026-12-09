@@ -25,6 +25,9 @@ type Renderer struct {
 	KdSearch       int
 	CacheThreshold float64
 	ColorMethod    ColorDistanceMethod
+	// Background enables binary-alpha input handling when non-nil. Its RGB
+	// value is mapped to the nearest allowed background color of the palette.
+	Background *RGB
 
 	// Block set used by the search (Blocks by default, BBSBlocks in BBS mode)
 	blocks    []blockDef
@@ -142,6 +145,33 @@ func WithTargetWidth(width int) RendererOption {
 	return func(r *Renderer) {
 		r.TargetWidth = width
 	}
+}
+
+// WithBackground replaces zero-alpha input pixels with the nearest palette
+// background color. Any nonzero alpha is treated as opaque. Without this
+// option, input handling retains its historical behavior.
+func WithBackground(background RGB) RendererOption {
+	return func(r *Renderer) {
+		c := background
+		r.Background = &c
+	}
+}
+
+// ResolveBackground returns the nearest allowed palette background color.
+// It can also be used with imageutil.WithOpaqueBackground for in-memory input.
+func (r *Renderer) ResolveBackground(background RGB) (RGB, error) {
+	if !r.paletteLoaded || len(r.bgColors) == 0 {
+		return RGB{}, fmt.Errorf("load a palette before resolving a background color")
+	}
+	best := r.bgColors[0]
+	minDistance := r.ColorMethod.Distance(background, best)
+	for _, candidate := range r.bgColors[1:] {
+		distance := r.ColorMethod.Distance(background, candidate)
+		if distance < minDistance {
+			best, minDistance = candidate, distance
+		}
+	}
+	return best, nil
 }
 
 // WithBBSMode restricts the block set to the 6 CP437-compatible block

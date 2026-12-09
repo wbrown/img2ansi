@@ -71,7 +71,45 @@ go build github.com/wbrown/img2ansi/cmd/ansify
 `./ansify -input <input> [-output <output>] [-width <width>]
 [-scale <scale>] [-maxchars <maxchars>]
 [-colormethod <colormethod>] [-palette <palette>] [-kdsearch <kdsearch>]
-[-cache_threshold <cache_threshold>] [-bbs] [-ice]`
+[-cache_threshold <cache_threshold>] [-background <hex>] [-bbs] [-ice]`
+
+**Transparent input backgrounds**
+
+Use `-background '#RRGGBB'` to replace fully transparent input pixels with a
+solid background. The color is mapped to the nearest allowed background entry
+in the selected palette, using the selected color distance method. All pixels
+with nonzero alpha are treated as fully opaque, retaining their RGB colors;
+partial alpha is not blended. Background replacement happens before resizing,
+sharpening, and dithering, so edges may still be smoothed by image processing.
+Without this flag, input handling is unchanged.
+
+```sh
+./ansify -input logo.png -palette ansi256 -background '#202020'
+./ansify -input logo.png -palette ansi16 -background '#000000'
+```
+
+This also applies to BBS output, using the background colors allowed by its
+palette (8 with `-bbs`, 16 with `-bbs -ice`). The output contains ordinary
+explicit colors, rather than transparent characters or cursor skips. For
+16-color palettes, the terminal theme must match the palette's RGB values for
+the displayed background to match the requested color approximation.
+
+In Go, use the renderer option with the file-based conversion methods:
+
+```go
+r := img2ansi.NewRenderer(
+    img2ansi.WithBackground(img2ansi.RGB{R: 32, G: 32, B: 32}),
+)
+if err := r.LoadPalette("ansi256"); err != nil {
+    return err
+}
+art, err := r.ImageToANSI("logo.png")
+```
+
+For in-memory images, call `r.ResolveBackground(requestedRGB)`, then pass that
+color to `imageutil.WithOpaqueBackground(src, imageutil.RGB(background))`
+before calling `imageutil.PrepareForANSI` and `r.Convert`. Pass the original
+decoded image to `WithOpaqueBackground` to preserve low-alpha RGB precision.
 
 **Performance**
 
@@ -143,6 +181,8 @@ palette. The viewer must support iCE colors (e.g. SyncTERM, PabloDraw) or
 bright backgrounds will blink instead.
 
 ```
+  -background string
+        Background hex color (#RRGGBB), mapped to the palette; alpha 0 uses background, nonzero alpha is opaque
   -bbs
     	Output BBS-compatible .ANS files (CP437 encoding, legacy escape codes, CR+LF)
   -cache_threshold float

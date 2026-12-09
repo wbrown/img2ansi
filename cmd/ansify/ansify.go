@@ -5,9 +5,22 @@ import (
 	"fmt"
 	"github.com/wbrown/img2ansi"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
+
+func parseBackground(value string) (img2ansi.RGB, error) {
+	hex := strings.TrimPrefix(value, "#")
+	if len(hex) != 6 {
+		return img2ansi.RGB{}, fmt.Errorf("background must be a six-digit hex color, e.g. '#202020'")
+	}
+	n, err := strconv.ParseUint(hex, 16, 24)
+	if err != nil {
+		return img2ansi.RGB{}, fmt.Errorf("invalid background color %q: expected '#RRGGBB'", value)
+	}
+	return img2ansi.RGB{R: uint8(n >> 16), G: uint8(n >> 8), B: uint8(n)}, nil
+}
 
 // printAnsiTable prints a table of ANSI colors and their corresponding
 // codes for both foreground and background colors. The table is printed
@@ -47,6 +60,8 @@ func main() {
 		"Path to the input image file (required)")
 	outputFile := flag.String("output", "",
 		"Path to save the output (if not specified, prints to stdout)")
+	backgroundColor := flag.String("background", "",
+		"Background hex color (#RRGGBB), mapped to the palette; alpha 0 uses background, nonzero alpha is opaque")
 	paletteFile := flag.String("palette", "ansi16",
 		"Path to the palette file "+
 			"(Embedded: ansi16, ansi16bbs, ansi256, jetbrains32)")
@@ -131,6 +146,14 @@ func main() {
 		img2ansi.WithKdSearch(*kdSearchDepth),
 		img2ansi.WithCacheThreshold(*threshold),
 		img2ansi.WithColorMethod(method),
+	}
+	if *backgroundColor != "" {
+		background, err := parseBackground(*backgroundColor)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		opts = append(opts, img2ansi.WithBackground(background))
 	}
 	if *bbsMode {
 		opts = append(opts, img2ansi.WithBBSMode())

@@ -52,6 +52,36 @@ func RGBAImageFromImage(img image.Image) *RGBAImage {
 	return rgba
 }
 
+// WithOpaqueBackground applies binary alpha to an image without modifying it.
+// Pixels with alpha zero become background; any nonzero alpha is treated as
+// opaque, retaining the source's unassociated RGB color rather than blending.
+func WithOpaqueBackground(img image.Image, background RGB) *RGBAImage {
+	bounds := img.Bounds()
+	dst := NewRGBAImage(bounds.Dx(), bounds.Dy())
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			source := img.At(x, y)
+			var c color.NRGBA64
+			switch v := source.(type) {
+			case color.NRGBA:
+				// Going through Color.RGBA would premultiply and round away
+				// low-alpha RGB precision before we discard alpha.
+				c = color.NRGBA64{R: uint16(v.R) * 257, G: uint16(v.G) * 257, B: uint16(v.B) * 257, A: uint16(v.A) * 257}
+			case color.NRGBA64:
+				c = v
+			default:
+				c = color.NRGBA64Model.Convert(source).(color.NRGBA64)
+			}
+			pixel := background
+			if c.A != 0 {
+				pixel = RGB{R: uint8(c.R >> 8), G: uint8(c.G >> 8), B: uint8(c.B >> 8)}
+			}
+			dst.SetRGB(x-bounds.Min.X, y-bounds.Min.Y, pixel)
+		}
+	}
+	return dst
+}
+
 // Width returns the image width.
 func (img *RGBAImage) Width() int {
 	return img.Bounds().Dx()
