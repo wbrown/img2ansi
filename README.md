@@ -63,7 +63,8 @@ uses the 256 color scheme.
 To build the program, run the following commands:
 
 ```sh
-go build github.com/wbrown/ansi2img/cmd/ansify
+go get github.com/wbrown/img2ansi/cmd/ansify
+go build github.com/wbrown/img2ansi/cmd/ansify
 ```
 
 ## Usage
